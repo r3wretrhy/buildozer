@@ -109,7 +109,9 @@ class TargetAndroid(Target):
         if port is not None:
             self.extra_p4a_args.append(f"--port={port}")
 
-        setup_py = self.buildozer.config.get('app', 'p4a.setup_py', fallback=False)
+        # Spec values are strings; "false" must not count as true.
+        setup_py = self.buildozer.config.getboolean(
+            'app', 'p4a.setup_py', fallback=False)
         if setup_py:
             self.extra_p4a_args.append("--use-setup-py")
         else:
@@ -977,7 +979,9 @@ class TargetAndroid(Target):
             cmd.append("{}".format(manifest_placeholders))
 
         # support disabling of byte compile for .py files
-        no_byte_compile = self.buildozer.config.get('app', 'android.no-byte-compile-python', fallback=False)
+        # Spec values are strings; "False" must not count as true.
+        no_byte_compile = self.buildozer.config.getboolean(
+            'app', 'android.no-byte-compile-python', fallback=False)
         if no_byte_compile:
             cmd.append('--no-byte-compile-python')
 
@@ -1528,7 +1532,8 @@ class TargetAndroid(Target):
         self.buildozer.environ['ANDROID_SERIAL'] = serial[0]
         extra_args = []
         pid = None
-        if self.buildozer.config.get('app', 'android.logcat_pid_only', fallback=None):
+        if self.buildozer.config.getboolean(
+                'app', 'android.logcat_pid_only', fallback=False):
             pid = self._get_pid()
             if pid:
                 extra_args.extend(('--pid', pid))

@@ -121,6 +121,19 @@ class TestTargetAndroid:
         ]
         assert target_android.platform_update is False
 
+    @pytest.mark.parametrize("value", ["false", "False", "0", "no"])
+    def test_p4a_setup_py_false_ignores_setup_py(self, value):
+        """`p4a.setup_py = false` must pass --ignore-setup-py, as default.spec says."""
+        target_android = init_target(self.temp_dir, {"p4a.setup_py": value})
+        assert "--ignore-setup-py" in target_android.extra_p4a_args
+        assert "--use-setup-py" not in target_android.extra_p4a_args
+
+    @pytest.mark.parametrize("value", ["true", "True", "1", "yes"])
+    def test_p4a_setup_py_true_uses_setup_py(self, value):
+        target_android = init_target(self.temp_dir, {"p4a.setup_py": value})
+        assert "--use-setup-py" in target_android.extra_p4a_args
+        assert "--ignore-setup-py" not in target_android.extra_p4a_args
+
     def test_init_positional_buildozer(self):
         """Positional `buildozer` argument is required."""
         with pytest.raises(TypeError) as ex_info:
@@ -239,6 +252,56 @@ class TestTargetAndroid:
                 ]
             )
         ]
+
+    def test_no_byte_compile_false_is_not_forwarded(self):
+        """`android.no-byte-compile-python = False` must not disable byte compile."""
+        target_android = init_target(self.temp_dir)
+        buildozer = target_android.buildozer
+        buildozer.config.set("app", "android.no-byte-compile-python", "False")
+        with patch_target_android("_p4a") as m__p4a:
+            target = TargetAndroid(buildozer)
+            target.execute_build_package([("debug",)])
+        cmd = m__p4a.call_args[0][0]
+        assert "--no-byte-compile-python" not in cmd
+
+    def test_no_byte_compile_true_is_forwarded(self):
+        target_android = init_target(self.temp_dir)
+        buildozer = target_android.buildozer
+        buildozer.config.set("app", "android.no-byte-compile-python", "True")
+        with patch_target_android("_p4a") as m__p4a:
+            target = TargetAndroid(buildozer)
+            target.execute_build_package([("debug",)])
+        cmd = m__p4a.call_args[0][0]
+        assert "--no-byte-compile-python" in cmd
+
+    def test_logcat_pid_only_false_does_not_filter(self):
+        """`android.logcat_pid_only = False` must show the full log, not one pid."""
+        target_android = init_target(self.temp_dir, {
+            "android.logcat_pid_only": "False",
+        })
+        target_android._serials = ["emulator-5554"]
+        target_android.adb_executable = "/sdk/platform-tools/adb"
+        target_android.adb_args = []
+        with mock.patch.object(target_android, "check_requirements"), \
+                mock.patch.object(target_android, "_get_pid", return_value="123") as m_pid, \
+                patch_buildops_cmd() as m_cmd:
+            target_android.cmd_logcat()
+        assert m_pid.call_count == 0
+        assert "--pid" not in m_cmd.call_args[0][0]
+
+    def test_logcat_pid_only_true_filters_by_pid(self):
+        target_android = init_target(self.temp_dir, {
+            "android.logcat_pid_only": "True",
+        })
+        target_android._serials = ["emulator-5554"]
+        target_android.adb_executable = "/sdk/platform-tools/adb"
+        target_android.adb_args = []
+        with mock.patch.object(target_android, "check_requirements"), \
+                mock.patch.object(target_android, "_get_pid", return_value="123") as m_pid, \
+                patch_buildops_cmd() as m_cmd:
+            target_android.cmd_logcat()
+        assert m_pid.call_count >= 1
+        assert m_cmd.call_args[0][0][-2:] == ["--pid", "123"]
 
     def test_execute_build_package__debug__apk(self):
         """Basic tests for the execute_build_package() method. (in debug mode)"""
