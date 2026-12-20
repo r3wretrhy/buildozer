@@ -104,6 +104,8 @@ def file_copy(source, target, cwd="."):
 
     source = Path(cwd, source)
     target = Path(cwd, target)
+    if target.is_dir():
+        target = target / source.name
     LOGGER.debug("Copy {0} to {1}".format(source, target))
     copyfile(source, target)
 
