@@ -360,15 +360,18 @@ class TargetIos(Target):
             self.logger.error('Cannot create the IPA package without'
                 ' signature. You must fill the "{}" token.'.format(key))
             return
-        elif ioscodesign[0] not in ('"', "'"):
-            ioscodesign = '"{}"'.format(ioscodesign)
+        elif len(ioscodesign) >= 2 and ioscodesign[0] == ioscodesign[-1] and ioscodesign[0] in ('"', "'"):
+            ioscodesign = ioscodesign[1:-1]
 
         self.logger.info('Creating IPA...')
         self.xcodebuild(
             '-exportArchive',
-            f'-archivePath "{xcarchive}"',
-            f'-exportOptionsPlist "{plist_rfn}"',
-            f'-exportPath "{ipa_tmp}"',
+            '-archivePath',
+            xcarchive,
+            '-exportOptionsPlist',
+            plist_rfn,
+            '-exportPath',
+            ipa_tmp,
             f'CODE_SIGN_IDENTITY={ioscodesign}',
             'ENABLE_BITCODE=NO',
             cwd=build_dir)

@@ -258,3 +258,46 @@ class TestTargetIos:
                 env=mock.ANY,
             ),
         ]
+
+
+def test_build_package_export_archive_args():
+    """xcodebuild -exportArchive options must be passed as separate argv items without shell quotes."""
+    with tempfile.TemporaryDirectory() as temp_dir_name:
+        temp_dir = mock.Mock(name=temp_dir_name)
+        temp_dir.name = temp_dir_name
+        target = init_target(
+            temp_dir,
+            {
+                "ios.codesign.allowed": "yes",
+                "ios.codesign.debug": '"Apple Development: Test (TEAM123)"',
+            },
+        )
+        target.ios_dir = "/ios/dir"
+        with (
+            patch_target_ios("_unlock_keychain"),
+            mock.patch("buildozer.targets.ios.TargetIos.load_plist_from_file", return_value={}),
+            mock.patch("buildozer.targets.ios.TargetIos.dump_plist_to_file"),
+            mock.patch("buildozer.buildops.rmdir"),
+            mock.patch("buildozer.buildops.rename") as m_rename,
+            patch_buildops_cmd() as m_cmd,
+        ):
+            target.build_package()
+
+        export_call = m_cmd.call_args_list[-1]
+        assert export_call == mock.call(
+            [
+                "xcodebuild",
+                "-exportArchive",
+                "-archivePath",
+                "/ios/dir/myapp-0.1.intermediates/myapp-0.1.xcarchive",
+                "-exportOptionsPlist",
+                "/ios/dir/myapp-ios/myapp-Info.plist",
+                "-exportPath",
+                "/ios/dir/myapp-0.1.intermediates/myapp-0.1.ipa",
+                "CODE_SIGN_IDENTITY=Apple Development: Test (TEAM123)",
+                "ENABLE_BITCODE=NO",
+            ],
+            cwd="/ios/dir/myapp-ios",
+            env=mock.ANY,
+        )
+        m_rename.assert_called_once()
