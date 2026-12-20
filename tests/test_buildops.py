@@ -186,6 +186,17 @@ class TestBuildOps(TestCase):
             m_logger.error.assert_not_called()
             m_logger.reset_mock()
 
+            # Copy into an existing directory...
+            dest_dir = Path(base_dir) / "dest_dir"
+            dest_dir.mkdir()
+            buildops.file_copy(old_path, dest_dir)
+            copied_in_dir = dest_dir / old_path.name
+            assert buildops.file_exists(copied_in_dir)
+            assert copied_in_dir.read_text() == "Temporary content"
+            m_logger.debug.assert_called()
+            m_logger.error.assert_not_called()
+            m_logger.reset_mock()
+
     def test_file_copytree(self):
         with mock.patch(
             "buildozer.buildops.LOGGER"
